@@ -155,6 +155,8 @@ svg.map{display:block;width:100%;height:auto;touch-action:manipulation}
 .foot{color:var(--muted);font-size:13px;text-align:center;margin-top:14px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="icon" type="image/png" href="https://dearkids.github.io/favicon.png">
+<link rel="apple-touch-icon" href="https://dearkids.github.io/apple-touch-icon.png">
 </head>
 <body>
 <div class="app">
@@ -245,9 +247,9 @@ const S = {
  'Jammu and Kashmir':{cap:'Srinagar',cap2:'Jammu in winter',emo:'🏔️🛶',fact:'Snowy mountains and houseboats on Dal Lake.',rg:'North',ut:1,lb:'J & K'},
  'Ladakh':{cap:'Leh',emo:'🏔️🐐',fact:'A cold mountain desert, very high up.',rg:'North',ut:1},
  'Himachal Pradesh':{cap:'Shimla',emo:'🍎⛰️',fact:'Pretty hills full of apple trees.',rg:'North',lb:'Himachal'},
- 'Punjab':{cap:'Chandigarh',emo:'🌾🥁',fact:'Golden wheat fields and bhangra dance.',rg:'North'},
+ 'Punjab':{cap:'Chandigarh',cap2:'shared with Haryana',emo:'🌾🥁',fact:'Golden wheat fields and bhangra dance.',rg:'North'},
  'Chandigarh':{cap:'Chandigarh',emo:'🌹🏙️',fact:'A neat city with a giant rose garden.',rg:'North',ut:1},
- 'Haryana':{cap:'Chandigarh',emo:'🐃🥛',fact:'Green farms, buffaloes and lots of milk.',rg:'North'},
+ 'Haryana':{cap:'Chandigarh',cap2:'shared with Punjab',emo:'🐃🥛',fact:'Green farms, buffaloes and lots of milk.',rg:'North'},
  'Delhi':{cap:'New Delhi',emo:'🏛️🇮🇳',fact:'Our country’s capital, with the Red Fort.',rg:'North',ut:1},
  'Uttarakhand':{cap:'Dehradun',emo:'🏔️🌊',fact:'Mountains where the river Ganga begins.',rg:'North'},
  'Uttar Pradesh':{cap:'Lucknow',emo:'🕌🐘',fact:'The beautiful Taj Mahal is here.',rg:'North',lb:'Uttar Pradesh'},
@@ -331,12 +333,13 @@ const NS='http://www.w3.org/2000/svg';
 const el=(tag,attrs)=>{ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; };
 function buildMap(kind){
   const svg=el('svg',{viewBox:'0 0 '+MAP.W+' '+MAP.H, class:'map'+(kind!=='learn'?' quiz':''), role:'img', 'aria-label':'Map of India with states'});
-  const groups={}; const lblLayer=el('g',{class:'lbls'});
+  const groups={}; const lblLayer=el('g',{class:'lbls'}); const hitLayer=el('g',{class:'hits'}); svg.appendChild(hitLayer);
   for(const n of ALL){
     const m=MAP.st[n];
     const g=el('g',{class:'st'}); g.dataset.name=n; g.style.setProperty('--c','var(--p'+m.k+')');
     if(kind!=='mini'){
-      if(m.dot) g.appendChild(el('circle',{class:'hit',cx:m.dot[0],cy:m.dot[1],r:16}));
+      // tap area for tiny places sits BEHIND the land: it only catches taps on the sea/edge, never on a neighbour state
+      if(m.dot){ const hg=el('g',{class:'st'}); hg.dataset.name=n; hg.appendChild(el('circle',{class:'hit dothit',cx:m.dot[0],cy:m.dot[1],r:16})); hitLayer.appendChild(hg); }
       if(n===AN) g.appendChild(el('rect',{class:'hit',x:645,y:700,width:66,height:198,rx:20}));
     }
     if(n===AN) g.appendChild(el('rect',{class:'insetbox',x:640,y:698,width:76,height:202,rx:14}));
@@ -398,13 +401,17 @@ function belowHeight(els){ return els.reduce((s,e)=>s+(e && !e.classList.contain
 // labels & capital star keep a readable size whatever the zoom
 function sizeText(m){
   const z=MAP.W/m.vb[2];               // zoom factor
-  const fs=25/z;                        // label font in map units
+  const fs=25/z;                        // largest label font in map units
+  const px=(m.svg.clientWidth||360)/m.vb[2];   // screen pixels per map unit
   m.svg.querySelectorAll('text.lbl').forEach(t=>{
-    const n=t.dataset.name, a=MAP.st[n].a*z*z, wNeed=short(n).length*fs*.55;
-    const b=MAP.st[n].b, wHave=(b[1][0]-b[0][0])*1.1;
-    t.style.display = (a>3000 && wNeed<wHave*.95 && !m.groups[n].classList.contains('on')) ? '' : 'none';
-    t.setAttribute('font-size',fs.toFixed(1)); t.setAttribute('stroke-width',(4/z).toFixed(2));
+    const n=t.dataset.name, st=MAP.st[n], w=(st.b[1][0]-st.b[0][0]);
+    // shrink the name to fit inside its state; hide only if it would be too small to read
+    const f=Math.min(fs, w*.92/(short(n).length*.55));
+    t.style.display = (f*px>=7 && st.a*px*px>120 && !m.groups[n].classList.contains('on')) ? '' : 'none';
+    t.setAttribute('font-size',f.toFixed(1)); t.setAttribute('stroke-width',(f/6).toFixed(2));
   });
+  m.svg.querySelectorAll('.st .dot').forEach(d=>d.setAttribute('r',(11/z).toFixed(2)));
+  m.svg.querySelectorAll('.dothit').forEach(d=>d.setAttribute('r',(30/z).toFixed(2)));
   if(m.cap){ const s=m.cap.firstChild, c=m.cap.lastChild; s.setAttribute('font-size',(26/z).toFixed(1)); c.setAttribute('font-size',(19/z).toFixed(1)); c.setAttribute('stroke-width',(4/z).toFixed(2)); c.setAttribute('dy',(-22/z).toFixed(1)); }
 }
 function showCap(m, n){
